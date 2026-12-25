@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zip to one PDF</title>
+<meta name="description" content="Drop in a zip of PDFs and images and get one PDF back. It all happens in your browser.">
+<meta name="theme-color" content="#17494d">
+<!-- The browser itself blocks this page from sending files anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src data: blob:; img-src data: blob:; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317494d'/%3E%3Cpath d='M8 5h17v22H8z' fill='%23fbfcfa'/%3E%3Cpath d='M12.5 7v18' stroke='%23ff6a3d' stroke-width='3' stroke-dasharray='4 3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="stitch.js">
+<link rel="modulepreload" href="vendor/pdf-lib.js">
+<link rel="modulepreload" href="vendor/zip.js">
+<script type="module" src="app.js"></script>
+</head>
+<body data-state="empty">
+
+<main>
+  <div class="panel">
+    <header class="intro">
+      <h1>Zip in, one PDF out</h1>
+      <p>PDFs go first, then images, each in filename order. It all happens in your browser, so nothing gets uploaded.</p>
+    </header>
+
+    <form class="options" id="options">
+      <fieldset>
+        <legend>Page size for images</legend>
+        <div class="choices">
+          <label><input type="radio" name="size" value="a4" checked><span>A4</span></label>
+          <label><input type="radio" name="size" value="letter"><span>Letter</span></label>
+          <label><input type="radio" name="size" value="fit"><span>Fit to image</span></label>
+        </div>
+      </fieldset>
+      <label class="name">
+        <span>File name</span>
+        <span class="field"><input id="name" type="text" autocomplete="off" spellcheck="false"><span>.pdf</span></span>
+      </label>
+    </form>
+
+    <div class="go">
+      <button type="submit" form="options" id="make" class="primary">Make PDF</button>
+      <p id="result" class="result" role="status"></p>
+    </div>
+  </div>
+
+  <section class="stack" aria-label="Files">
+    <div class="drop">
+      <p class="drop-title">Drop a zip here</p>
+      <button type="button" class="primary" data-pick>Choose a file</button>
+      <p class="drop-note">Loose PDFs and images work too.</p>
+    </div>
+
+    <div class="stack-head">
+      <p id="summary" role="status"></p>
+      <button type="button" class="quiet" data-pick>Add files</button>
+      <button type="button" class="quiet" id="clear">Start over</button>
+    </div>
+    <ol id="list"></ol>
+    <p id="skipped" class="skipped"></p>
+  </section>
+</main>
+
+<input type="file" id="picker" multiple hidden accept=".zip,.pdf,.heic,.heif,.tif,.tiff,.avif,.webp,.svg,application/zip,application/pdf,image/*">
+
+<template id="row">
+  <li>
+    <button type="button" class="grip" tabindex="-1" aria-hidden="true"><svg viewBox="0 0 10 16"><path d="M2 2h.01M8 2h.01M2 8h.01M8 8h.01M2 14h.01M8 14h.01"/></svg></button>
+    <div class="thumb"></div>
+    <div class="what">
+      <p class="file"></p>
+      <p class="meta"></p>
+      <form class="unlock" hidden>
+        <input type="password" placeholder="Password" autocomplete="off" required>
+        <button type="submit">Unlock</button>
+      </form>
+    </div>
+    <span class="range"></span>
+    <div class="tools">
+      <button type="button" class="up"><svg viewBox="0 0 16 16"><path d="M3 10l5-5 5 5"/></svg></button>
+      <button type="button" class="down"><svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5"/></svg></button>
+      <button type="button" class="toggle"></button>
+    </div>
+  </li>
+</template>
+
+<noscript>This page needs JavaScript, because the work happens in your browser.</noscript>
+</body>
+</html>
