@@ -1,20 +1,21 @@
+import { lang, t, count } from './i18n.js';
 import { listFiles, readItem, stitch, PasswordNeeded } from './stitch.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const list = $('#list'), summary = $('#summary'), result = $('#result'), make = $('#make');
 const nameField = $('#name'), picker = $('#picker'), options = $('#options'), skippedNote = $('#skipped');
 
-const count = (n, word) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`;
 const rows = () => [...list.children];
 const isUsed = (row) => row.item && !row.leftOut;
 const isPdf = (row) => (row.item ? row.item.kind === 'pdf' : row.problem === 'pdf-locked' || /\.pdf$/i.test(row.name));
 
 let busy = null;        // null, 'reading' or 'stitching'
 let batch = 0;          // goes up on "Start over", so a read in progress knows to stop
+let progress = null;    // what the busy work is up to, as [text key, values]
 let skipped = [];
-let resultUrl = null;
+let outcome = null;     // the finished PDF, or what went wrong
 
-if (/^en-(US|CA)$/.test(navigator.language)) $('[value=letter]').checked = true;
+if (lang === 'en' && /^en-(US|CA)$/.test(navigator.language)) $('[value=letter]').checked = true;
 
 /* ---------- Adding files ---------- */
 
@@ -23,19 +24,20 @@ async function addFiles(files) {
   const mine = ++batch;
   busy = 'reading';
   document.body.dataset.state = 'loaded';
-  if (!nameField.value) nameField.value = files[0].name.replace(/\.[^.]*$/, '') || 'stitched';
-  clearResult();
-  summary.textContent = 'Opening…';
+  if (!nameField.value) nameField.value = files[0].name.replace(/\.[^.]*$/, '') || t('fallbackName');
+  progress = ['opening'];
+  refresh();
 
   const { found, damaged } = await listFiles(files);
   for (const [index, file] of found.entries()) {
     if (mine !== batch) return;
-    summary.textContent = `Reading ${index + 1} of ${found.length}…`;
+    progress = ['reading', { n: index + 1, total: found.length }];
+    summary.textContent = t(...progress);
     await addRow(file, mine);
   }
   if (mine !== batch) return;
   skipped.push(...damaged.map((path) => ({ path, damaged: true })));
-  busy = null;
+  busy = progress = null;
   refresh();
 }
 
@@ -61,12 +63,7 @@ async function addRow(file, mine) {
   const slash = file.path.lastIndexOf('/');
   Object.assign(row, { item, problem, file, name: file.path.slice(slash + 1), folder: file.path.slice(0, Math.max(slash, 0)), leftOut: false });
   $('.file', row).textContent = row.name;
-  $('.up', row).ariaLabel = `Move ${row.name} up`;
-  $('.down', row).ariaLabel = `Move ${row.name} down`;
-  if (problem?.endsWith('locked')) {
-    $('.unlock', row).hidden = false;
-    $('.unlock input', row).ariaLabel = `Password for ${row.name}`;
-  }
+  $('.unlock', row).hidden = !problem?.endsWith('locked');
   row.lockedBytes = problem === 'pdf-locked' ? bytes : null;
   // PDFs go first, then images. Files arrive in filename order, so each group stays sorted.
   const lastPdf = rows().findLast(isPdf);
@@ -76,16 +73,26 @@ async function addRow(file, mine) {
   drawRow(row);
 }
 
-function drawRow(row) {
-  const { item, problem, folder } = row;
+function describe(row) {
+  const { item, problem, folder, name } = row;
   let about;
-  if (problem === 'pdf-locked') about = 'Needs a password. Left out until it’s unlocked.';
-  else if (problem === 'zip-locked') about = 'The zip has a password. Left out until it’s unlocked.';
-  else if (problem === 'wrong-password') about = 'That password didn’t work. Try again.';
-  else if (problem) about = 'Couldn’t be read, so it’s left out. The file may be damaged.';
-  else if (item.kind === 'pdf') about = `PDF, ${count(item.pages, 'page')}`;
-  else about = `Image, ${item.images[0].width} × ${item.images[0].height}${item.pages > 1 ? `, ${count(item.pages, 'page')}` : ''}`;
+  if (problem) about = t(problem);
+  else if (item.kind === 'pdf') about = t('pdf', { pages: count(item.pages, 'page') });
+  else {
+    const { width, height } = item.images[0];
+    about = t('image', { size: `${width} × ${height}` }) + (item.pages > 1 ? `, ${count(item.pages, 'page')}` : '');
+  }
   $('.meta', row).textContent = folder && !problem ? `${about} · ${folder}` : about;
+  $('.up', row).ariaLabel = t('up', { name });
+  $('.down', row).ariaLabel = t('down', { name });
+  $('.unlock input', row).placeholder = t('password');
+  $('.unlock input', row).ariaLabel = t('passwordFor', { name });
+  $('.unlock button', row).textContent = t('unlock');
+}
+
+function drawRow(row) {
+  const { item, problem } = row;
+  describe(row);
   row.classList.toggle('problem', !!problem);
 
   const thumb = $('.thumb', row);
@@ -151,8 +158,13 @@ function setItem(row, item, problem) {
 
 /* ---------- Keeping the page in step ---------- */
 
+// The list changed, so a PDF made earlier no longer matches it.
 function refresh() {
   clearResult();
+  render();
+}
+
+function render() {
   const all = rows();
   let page = 0;
   all.forEach((row, index) => {
@@ -160,79 +172,101 @@ function refresh() {
     const pages = used ? row.item.pages : 0;
     const first = page + 1;
     page += pages;
-    $('.range', row).textContent = !used ? '' : pages === 1 ? `p. ${first}` : `p. ${first}–${page}`;
+    $('.range', row).textContent = used ? t('range', { pages: pages === 1 ? first : `${first}–${page}` }) : '';
     $('.up', row).disabled = index === 0;
     $('.down', row).disabled = index === all.length - 1;
     const toggle = $('.toggle', row);
     toggle.classList.toggle('unavailable', !row.item);
-    toggle.textContent = row.leftOut ? 'Put back' : 'Leave out';
+    toggle.textContent = t(row.leftOut ? 'putBack' : 'leaveOut');
     toggle.ariaLabel = `${toggle.textContent}: ${row.name}`;
     row.classList.toggle('out', row.leftOut);
   });
 
-  const used = all.filter(isUsed).length;
-  if (busy !== 'reading') summary.textContent = page ? `${count(used, 'file')}, ${count(page, 'page')}` : 'Nothing to stitch yet';
+  const totals = page ? `${count(all.filter(isUsed).length, 'file')}, ${count(page, 'page')}` : t('nothing');
+  summary.textContent = busy === 'reading' ? t(...progress) : totals;
   make.disabled = !!busy || !page;
-  make.textContent = page ? `Make PDF (${count(page, 'page')})` : 'Make PDF';
+  if (busy === 'stitching') make.textContent = t(...progress);
+  else make.textContent = page ? t('makePages', { pages: count(page, 'page') }) : t('make');
 
   const damaged = skipped.filter((s) => s.damaged), other = skipped.filter((s) => !s.damaged).map((s) => s.path);
-  const shown = other.slice(0, 8).join(', ') + (other.length > 8 ? ` and ${other.length - 8} more` : '');
+  let names = other.slice(0, 8).join(', ');
+  if (other.length > 8) names = t('more', { names, n: other.length - 8 });
   skippedNote.textContent = [
-    ...damaged.map((s) => `${s.path} couldn’t be opened. The zip may be damaged or incomplete.`),
-    other.length ? `Skipped, not a PDF or image: ${shown}` : '',
+    ...damaged.map((s) => t('damagedZip', { name: s.path })),
+    other.length ? t('skipped', { names }) : '',
   ].filter(Boolean).join(' ');
+
+  renderOutcome();
+}
+
+function renderOutcome() {
+  if (!outcome) return result.replaceChildren();
+  if (!outcome.url) {
+    result.textContent = outcome.culprit ? t('culprit', { name: outcome.culprit }) : t('failed');
+    return;
+  }
+  const { url, name, pages, bytes } = outcome;
+  const size = bytes < 1e6
+    ? t('kb', { n: Math.max(1, Math.round(bytes / 1e3)) })
+    : t('mb', { n: (bytes / 1e6).toLocaleString(lang, { maximumFractionDigits: 1 }) });
+  const done = document.createElement('span');
+  done.textContent = t('ready', { name, pages: count(pages, 'page'), size });
+  const save = Object.assign(document.createElement('a'), { href: url, download: `${name}.pdf`, textContent: t('download') });
+  const open = Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener', textContent: t('open') });
+  result.replaceChildren(done, save, open);
 }
 
 function clearResult() {
-  if (resultUrl) URL.revokeObjectURL(resultUrl);
-  resultUrl = null;
+  if (outcome?.url) URL.revokeObjectURL(outcome.url);
+  outcome = null;
   result.replaceChildren();
   rows().forEach((row) => row.classList.remove('sewn'));
-  make.disabled = !!busy;
 }
 
+addEventListener('languagechosen', () => {
+  rows().forEach(describe);
+  render();
+});
+
 /* ---------- Making the PDF ---------- */
+
+function setStitching(on) {
+  busy = on ? 'stitching' : null;
+  list.inert = options.inert = $('.stack-head').inert = on;
+  if (!on) progress = null;
+}
 
 options.addEventListener('submit', async (event) => {
   event.preventDefault();
   const used = rows().filter(isUsed);
   if (busy || !used.length) return;
   clearResult();
-  busy = 'stitching';
-  make.disabled = list.inert = options.inert = $('.stack-head').inert = true;
+  const total = used.length;
+  progress = ['stitching', { n: 1, total }];
+  setStitching(true);
+  render();
 
-  const title = nameField.value.trim().replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '-') || 'stitched';
-  const pages = used.reduce((sum, row) => sum + row.item.pages, 0);
-  const label = make.textContent;
-  make.textContent = `Stitching 1 of ${used.length}…`;
+  const name = nameField.value.trim().replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '-') || t('fallbackName');
   try {
     const blob = await stitch(used.map((row) => row.item), {
-      title,
+      title: name,
       pageSize: options.elements.size.value,
       onStep(index) {
         used[index].classList.add('sewn');
-        make.textContent = index + 1 < used.length ? `Stitching ${index + 2} of ${used.length}…` : 'Finishing…';
+        progress = index + 1 < total ? ['stitching', { n: index + 2, total }] : ['finishing'];
+        make.textContent = t(...progress);
       },
     });
-    resultUrl = URL.createObjectURL(blob);
-    const size = blob.size < 1e6 ? `${Math.max(1, Math.round(blob.size / 1e3))} KB` : `${(blob.size / 1e6).toFixed(1)} MB`;
-    const done = document.createElement('span');
-    done.textContent = `${title}.pdf is ready: ${count(pages, 'page')}, ${size}.`;
-    const again = Object.assign(document.createElement('a'), { href: resultUrl, download: `${title}.pdf`, textContent: 'Download' });
-    const open = Object.assign(document.createElement('a'), { href: resultUrl, target: '_blank', rel: 'noopener', textContent: 'Open in a tab' });
-    result.replaceChildren(done, again, open);
-    again.click();
+    const pages = used.reduce((sum, row) => sum + row.item.pages, 0);
+    outcome = { url: URL.createObjectURL(blob), name, pages, bytes: blob.size };
   } catch (error) {
     console.error(error);
-    const culprit = used.find((row) => row.item === error.item);
     rows().forEach((row) => row.classList.remove('sewn'));
-    result.textContent = culprit
-      ? `“${culprit.name}” couldn’t be added. Leave it out and make the PDF again.`
-      : 'The PDF couldn’t be finished. If the files are very large, try fewer at once.';
+    outcome = { culprit: used.find((row) => row.item === error.item)?.name };
   }
-  busy = null;
-  make.disabled = list.inert = options.inert = $('.stack-head').inert = false;
-  make.textContent = label;
+  setStitching(false);
+  render();
+  if (outcome.url) $('[download]', result).click();
 });
 options.addEventListener('input', () => { if (!busy) clearResult(); });
 
@@ -315,7 +349,7 @@ addEventListener('drop', (e) => {
 
 $('#clear').addEventListener('click', () => {
   batch++;
-  busy = null;
+  busy = progress = null;
   rows().forEach((row) => row.previewUrl && URL.revokeObjectURL(row.previewUrl));
   list.replaceChildren();
   skipped = [];

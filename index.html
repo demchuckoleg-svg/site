@@ -10,6 +10,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src data: blob:; img-src data: blob:; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317494d'/%3E%3Cpath d='M8 5h17v22H8z' fill='%23fbfcfa'/%3E%3Cpath d='M12.5 7v18' stroke='%23ff6a3d' stroke-width='3' stroke-dasharray='4 3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
+<script type="module" src="i18n.js"></script>
 <link rel="modulepreload" href="stitch.js">
 <link rel="modulepreload" href="vendor/pdf-lib.js">
 <link rel="modulepreload" href="vendor/zip.js">
@@ -18,23 +19,27 @@
 <body data-state="empty">
 
 <main>
+  <div class="languages" role="group" aria-label="Language / Язык">
+    <button type="button" data-lang="en" lang="en" aria-pressed="true">English</button>
+    <button type="button" data-lang="ru" lang="ru" aria-pressed="false">Русский</button>
+  </div>
   <div class="panel">
     <header class="intro">
-      <h1>Zip in, one PDF out</h1>
-      <p>PDFs go first, then images, each in filename order. It all happens in your browser, so nothing gets uploaded.</p>
+      <h1 data-t="heading">Zip in, one PDF out</h1>
+      <p data-t="intro">PDFs go first, then images, each in filename order. It all happens in your browser, so nothing gets uploaded.</p>
     </header>
 
     <form class="options" id="options">
       <fieldset>
-        <legend>Page size for images</legend>
+        <legend data-t="size">Page size for images</legend>
         <div class="choices">
           <label><input type="radio" name="size" value="a4" checked><span>A4</span></label>
           <label><input type="radio" name="size" value="letter"><span>Letter</span></label>
-          <label><input type="radio" name="size" value="fit"><span>Fit to image</span></label>
+          <label><input type="radio" name="size" value="fit"><span data-t="fit">Fit to image</span></label>
         </div>
       </fieldset>
       <label class="name">
-        <span>File name</span>
+        <span data-t="name">File name</span>
         <span class="field"><input id="name" type="text" autocomplete="off" spellcheck="false"><span>.pdf</span></span>
       </label>
     </form>
@@ -45,17 +50,19 @@
     </div>
   </div>
 
-  <section class="stack" aria-label="Files">
+  <section class="stack" aria-label="Files" data-t-label="files">
     <div class="drop">
-      <p class="drop-title">Drop a zip here</p>
-      <button type="button" class="primary" data-pick>Choose a file</button>
-      <p class="drop-note">Loose PDFs and images work too.</p>
+      <p class="drop-title" data-t="drop">Drop a zip here</p>
+      <button type="button" class="primary" data-pick data-t="choose">Choose a file</button>
+      <p class="drop-note" data-t="loose">Loose PDFs and images work too.</p>
     </div>
 
     <div class="stack-head">
       <p id="summary" role="status"></p>
-      <button type="button" class="quiet" data-pick>Add files</button>
-      <button type="button" class="quiet" id="clear">Start over</button>
+      <div class="stack-tools">
+        <button type="button" class="quiet" data-pick data-t="add">Add files</button>
+        <button type="button" class="quiet" id="clear" data-t="clear">Start over</button>
+      </div>
     </div>
     <ol id="list"></ol>
     <p id="skipped" class="skipped"></p>
@@ -72,8 +79,8 @@
       <p class="file"></p>
       <p class="meta"></p>
       <form class="unlock" hidden>
-        <input type="password" placeholder="Password" autocomplete="off" required>
-        <button type="submit">Unlock</button>
+        <input type="password" autocomplete="off" required>
+        <button type="submit"></button>
       </form>
     </div>
     <span class="range"></span>
@@ -85,6 +92,6 @@
   </li>
 </template>
 
-<noscript>This page needs JavaScript, because the work happens in your browser.</noscript>
+<noscript>This page needs JavaScript, because the work happens in your browser. <span lang="ru">Для работы нужен JavaScript: сборка идёт прямо в браузере.</span></noscript>
 </body>
 </html>

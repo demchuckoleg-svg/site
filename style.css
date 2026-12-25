@@ -53,10 +53,16 @@ main {
   display: flex;
   flex-direction: column;
   gap: 1.75rem;
+  position: relative;
   max-width: 72rem;
   margin: 0 auto;
-  padding: 2rem 1rem 0;
+  padding: 4rem 1rem 0;
 }
+.languages { position: absolute; top: .75rem; right: .4rem; display: flex; }
+.languages button { min-height: 2.5rem; padding: 0 .6rem; border-radius: 6px; font-size: .9375rem; font-weight: 550; color: var(--on-cloth-soft); }
+.languages button:hover { color: var(--on-cloth); }
+.languages [aria-pressed=true] { color: var(--on-cloth); text-decoration: underline 2px var(--thread); text-underline-offset: .4em; }
+
 .panel { display: contents; }
 .stack { order: 1; min-width: 0; }
 .go { order: 2; }
@@ -127,7 +133,7 @@ legend, .name > span:first-child { padding: 0; margin-bottom: .45rem; font-size:
 .stack-head p { flex: 1 0 auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 .quiet { min-height: 2.5rem; padding: 0 .6rem; border-radius: 6px; font-weight: 550; color: var(--on-cloth-soft); }
 .quiet:hover { background: var(--cloth-raised); color: var(--on-cloth); }
-.stack-head .quiet:last-child { margin-right: -.6rem; }
+.stack-tools { display: flex; gap: .25rem; margin: 0 -.6rem; }
 
 ol { list-style: none; padding: 0; border-radius: 4px; overflow: clip; }
 li {
@@ -172,9 +178,9 @@ li.dragging .grip { cursor: grabbing; color: var(--thread); }
 li.out :is(.thumb, .file) { opacity: .5; }
 li.out .file { text-decoration: line-through; }
 li.problem .meta { color: var(--warn); }
-.unlock { display: flex; gap: .5rem; margin-top: .4rem; max-width: 18rem; }
-.unlock input { flex: 1; min-width: 0; min-height: 2.5rem; padding: 0 .65rem; border: 1px solid var(--ink-soft); border-radius: 5px; background: var(--paper); }
-.unlock button { padding: 0 .85rem; border-radius: 5px; background: var(--ink); color: var(--paper); font-weight: 600; }
+.unlock { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .4rem; max-width: 18rem; }
+.unlock input { flex: 1 1 6.5rem; min-width: 0; min-height: 2.5rem; padding: 0 .65rem; border: 1px solid var(--ink-soft); border-radius: 5px; background: var(--paper); }
+.unlock button { min-height: 2.5rem; padding: 0 .85rem; border-radius: 5px; background: var(--ink); color: var(--paper); font-weight: 600; }
 
 .skipped { margin-top: .85rem; font-size: .875rem; color: var(--on-cloth-soft); overflow-wrap: anywhere; }
 
@@ -191,14 +197,13 @@ li.problem .meta { color: var(--warn); }
   .tools .toggle { min-width: 4.9rem; padding: 0 .3rem; }
 }
 @media (max-width: 22.4rem) {
-  .stack-head p { flex-basis: 100%; }
-  .stack-head [data-pick] { margin-left: -.6rem; }
   .tools { grid-column: 3 / 5; grid-row: 3; margin-left: -.6rem; }
   .grip, .thumb { grid-row: 1 / 4; }
 }
 @media (min-width: 56rem) {
-  main { display: grid; grid-template-columns: 20rem minmax(0, 1fr); gap: 4rem; align-items: start; padding: 4.5rem 2rem; }
-  .panel { display: grid; gap: 2rem; position: sticky; top: 4.5rem; }
+  main { display: grid; grid-template-columns: 20rem minmax(0, 1fr); gap: 4rem; align-items: start; padding: 5rem 2rem; }
+  .languages { top: 1.25rem; right: 1.4rem; }
+  .panel { display: grid; gap: 2rem; position: sticky; top: 5rem; }
   .drop { min-height: 30rem; }
 }
 @media (prefers-reduced-motion: reduce) { li.sewn::after { transition: none; } }

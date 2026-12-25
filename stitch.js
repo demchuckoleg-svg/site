@@ -36,7 +36,8 @@ function comparePaths(a, b) {
 // Older Windows zips store Cyrillic names as cp866 without saying so. zip.js already
 // recognises UTF-8, so this only covers names that are neither ASCII nor UTF-8.
 function decodeName(bytes, encoding) {
-  if (encoding === 'utf-8' || !navigator.languages.some((l) => /^(ru|uk|be|bg)\b/.test(l))) return undefined;
+  const languages = [document.documentElement.lang, ...navigator.languages];
+  if (encoding === 'utf-8' || !languages.some((l) => /^(ru|uk|be|bg)\b/.test(l))) return undefined;
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
